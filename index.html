@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kroger GLRDC Yard Check</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --panel: #0f172a;
+            --border: #334155;
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 12px; padding-bottom: 85px; }
+        .container { max-width: 780px; margin: 0 auto; }
+
+        #printView { display: none; background: #fff; color: #000; padding: 10px; }
+        body.printing-mode { background: #fff; padding: 0; }
+        body.printing-mode #appView { display: none; }
+        body.printing-mode #printView { display: block; }
+
+        .header {
+            background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--primary);
+            border-radius: 12px; padding: 14px; margin-bottom: 12px;
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .header-top h2 { margin: 0; font-size: 18px; }
+        .lang-switch { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .lang-btn { background: transparent; color: var(--muted); border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .lang-btn.active { background: var(--primary); color: #fff; }
+
+        .warn-banner {
+            background: rgba(217, 119, 6, 0.2); border: 1px solid var(--warning); color: #fcd34d;
+            padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-bottom: 10px; display: none;
+        }
+
+        .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        input, select, textarea {
+            background: var(--panel); color: var(--text); border: 1px solid var(--border);
+            border-radius: 8px; padding: 10px 12px; font-size: 15px; width: 100%;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .btn {
+            background: var(--primary); color: #fff; border: none; border-radius: 8px;
+            padding: 10px 14px; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap;
+        }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-warning { background: var(--warning); color: #000; }
+        .btn-outline { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+        .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+        .nav-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+        .nav-tab {
+            background: var(--card); border: 1px solid var(--border); color: var(--muted);
+            padding: 12px 8px; border-radius: 10px; text-align: center; font-weight: bold;
+            font-size: 14px; cursor: pointer;
+        }
+        .nav-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        .counter-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+            padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between;
+            align-items: center; gap: 12px; flex-wrap: wrap;
+        }
+        .counter-info { flex: 1; min-width: 150px; }
+        .counter-title { font-size: 16px; font-weight: bold; display: block; }
+        .counter-sub { font-size: 12px; color: var(--muted); }
+        .counter-total {
+            font-size: 26px; font-weight: 800; color: #38bdf8; min-width: 55px;
+            text-align: center; background: var(--panel); padding: 6px 12px; border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+        .counter-actions { display: flex; gap: 6px; align-items: center; }
+        .counter-actions input { width: 68px; text-align: center; font-weight: bold; padding: 9px; }
+
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+
+        .company-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .company-tile {
+            background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px;
+            padding: 12px 10px;
+        }
+        .company-tile.expanded {
+            grid-column: 1 / -1;
+            border-color: var(--primary);
+            background: #131c31;
+        }
+        .tile-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .company-tile:not(.expanded) .tile-header { flex-direction: column; text-align: center; justify-content: center; }
+        .tile-header .name { font-weight: bold; font-size: 14px; display: block; color: #fff; }
+        .tile-header .doors { font-size: 11px; color: var(--muted); margin-top: 3px; display: block; }
+        .tile-chevron { font-size: 12px; color: #38bdf8; font-weight: bold; display: none; }
+        .company-tile.expanded .tile-chevron { display: inline-block; }
+
+        .tile-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+        .company-tile.expanded .tile-body { display: block; }
+
+        .mode-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+        .mode-btn {
+            background: var(--card); border: 1px solid var(--border); color: var(--muted);
+            padding: 9px 4px; border-radius: 8px; font-weight: bold; font-size: 12.5px; cursor: pointer;
+        }
+        .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+        label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 8px; }
+
+        .list-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+            padding: 9px 12px; margin-bottom: 6px; flex-wrap: wrap;
+        }
+        .list-num { font-weight: bold; font-size: 16px; color: #38bdf8; }
+        .list-meta { font-size: 12px; color: var(--muted); }
+        .edit-box { width: 100%; background: #172033; padding: 10px; border-radius: 8px; margin-top: 8px; display: none; border: 1px solid var(--primary); }
+
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+            border-top: 1px solid var(--border); padding: 10px 14px; z-index: 100;
+        }
+        .bottom-bar button { display: block; width: 100%; max-width: 780px; margin: 0 auto; font-size: 15px; }
+
+        @page { size: letter portrait; margin: 0.25in; }
+        .no-print-bar {
+            background: #1e293b; color: #fff; padding: 10px; text-align: center;
+            margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+        }
+        @media print { .no-print-bar { display: none !important; } }
+        .sheet { width: 100%; border: 1.5px solid #000; font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; color: #000; }
+        .title-bar { text-align: center; font-weight: bold; font-size: 12.5px; padding: 3px; border-bottom: 1.5px solid #000; background: #d1d5db; }
+        .layout-table { width: 100%; border-collapse: collapse; }
+        .left-col { width: 19%; vertical-align: top; border-right: 1.5px solid #000; padding: 0; }
+        .main-col { width: 81%; vertical-align: top; padding: 0; }
+        table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        table.grid td { border: 1px solid #4b5563; padding: 1.5px 3px; height: 14px; overflow: hidden; white-space: nowrap; font-size: 9px; }
+        .sec-header { background: #9ca3af; font-weight: bold; text-align: center; font-size: 9.5px; }
+        .sub-label { background: #f3f4f6; font-weight: bold; width: 108px; }
+        .door-header { background: #e5e7eb; font-weight: bold; text-align: center; font-size: 8.5px; }
+        .num-cell { text-align: center; font-weight: bold; font-family: 'Courier New', monospace; font-size: 10px; }
+        .side-notes { padding: 6px; white-space: pre-wrap; font-size: 9.5px; line-height: 1.35; font-weight: bold; }
+        .bottom-bad { border-top: 1.5px solid #000; padding: 3px 6px; font-weight: bold; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="appView" class="container">
+    <div class="header">
+        <div id="previewWarn" class="warn-banner">
+            ⚠️ You are in Quick Preview mode. Tap the <b>Share icon (bottom right) → Open in Safari / Chrome</b> so your reports save permanently!
+        </div>
+
+        <div class="header-top">
+            <div>
+                <h2>Kroger GLRDC Yard Check</h2>
+                <span style="font-size:12px; color:var(--muted);">
+                    <span data-i18n="date_lbl">Date</span>: <b id="hdrDate"></b>
+                    <span id="hdrInspector"></span> &bull; <span style="color:#4ade80;">Offline Ready</span>
+                </span>
+            </div>
+            <div class="lang-switch">
+                <button type="button" class="lang-btn active" id="btnEn" onclick="setLang('en')">English</button>
+                <button type="button" class="lang-btn" id="btnSo" onclick="setLang('so')">Soomaali</button>
+            </div>
+        </div>
+
+        <div class="row" style="margin-bottom:8px;">
+            <input type="text" id="newInspectorInput" style="flex:1;" data-placeholder="new_name_ph" placeholder="Inspector name for new report...">
+            <button type="button" class="btn btn-danger" onclick="createNewReport()" data-i18n="new_btn">+ New Report</button>
+        </div>
+
+        <select id="reportSelector" onchange="switchReport(this.value)"></select>
+    </div>
+
+    <div class="nav-tabs">
+        <div class="nav-tab active" onclick="openTab('counts', this)" data-i18n="tab_counts">1. Yard Counts</div>
+        <div class="nav-tab" onclick="openTab('carriers', this)" data-i18n="tab_carriers">2. Doors & Carriers</div>
+        <div class="nav-tab" onclick="openTab('notes', this)">
+            <span data-i18n="tab_notes">3. Notes & History</span>
+            <span id="pendingBadge" style="display:none; background:var(--warning); color:#000; padding:1px 6px; border-radius:10px; font-size:11px; margin-left:4px;">0</span>
+        </div>
+    </div>
+
+    <div id="tab-counts" class="tab-pane active">
+        <p style="font-size:13px; color:var(--muted); margin-top:0;" data-i18n="counts_hint">
+            Add trailers found in different yard rows. Numbers automatically add up to the total.
+        </p>
+        <div id="countersContainer"></div>
+    </div>
+
+    <div id="tab-carriers" class="tab-pane">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h4 style="margin:0;" data-i18n="select_company">Tap Carrier to Enter</h4>
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleManageCarrier()" data-i18n="btn_manage_carriers">+ Add / Edit Carrier</button>
+            </div>
+
+            <div id="manageCarrierBox" style="display:none; background:var(--panel); border:1px solid var(--primary); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <h4 style="margin-top:0; color:#38bdf8;" data-i18n="manage_carrier_title">Add New Carrier or Rename Existing</h4>
+                <label data-i18n="lbl_choose_edit">Select Carrier to Edit (or leave empty to add new)</label>
+                <select id="editCarrierSelect" onchange="fillCarrierEdit()"></select>
+
+                <label data-i18n="lbl_carrier_name">Carrier / Company Name</label>
+                <input type="text" id="editCarrierName" placeholder="e.g. Swift/Empty">
+
+                <label data-i18n="lbl_carrier_doors">Doors (comma separated, optional)</label>
+                <input type="text" id="editCarrierDoors" placeholder="e.g. Door(45), Door(431)">
+
+                <label data-i18n="lbl_carrier_cats">Categories / Pallets (comma separated)</label>
+                <input type="text" id="editCarrierCats" value="Trailer Number">
+
+                <button type="button" class="btn btn-success" style="width:100%; margin-top:10px;" onclick="saveCarrier()" data-i18n="btn_save_carrier">Save Carrier</button>
+            </div>
+
+            <datalist id="knownTrailersList"></datalist>
+            <div class="company-grid" id="companyGrid"></div>
+        </div>
+
+        <div class="card">
+            <h4 style="margin-top:0;"><span data-i18n="recorded_list">Recorded Entries</span> (<span id="entriesCount">0</span>)</h4>
+            <div id="entriesList"></div>
+        </div>
+    </div>
+
+    <div id="tab-notes" class="tab-pane">
+        <div class="card" style="border-color: var(--warning);">
+            <h4 style="color:#fbbf24; margin-top:0;" data-i18n="prev_title">1. Trailers from Previous Reports (Still in Yard?)</h4>
+            <div id="suggestionsList"></div>
+        </div>
+
+        <div class="card">
+            <h4 style="margin-top:0; color:#38bdf8;" data-i18n="saved_reports_title">2. Saved Reports Archive (Previous Shifts)</h4>
+            <div id="archiveList"></div>
+        </div>
+
+        <div class="card">
+            <h4 style="margin-top:0;" data-i18n="night_photo_title">3. Import Night Shift Report Numbers</h4>
+            <p style="font-size:12px; color:var(--muted); margin-top:0;" data-i18n="night_hint">
+                Enter trailer numbers from night report here. They will appear in section (1) above so you can confirm which ones are still in the yard.
+            </p>
+            <textarea id="nightNumbersInput" rows="2" data-placeholder="ph_night_nums" placeholder="Type or paste trailer numbers from night report (e.g. 25688, 319746)..."></textarea>
+            <button type="button" class="btn btn-warning" style="width:100%; margin-top:8px;" onclick="importNightNumbers()" data-i18n="btn_import_night">Save Night Report Trailers</button>
+        </div>
+
+        <div class="card">
+            <h4 style="margin-top:0;" data-i18n="notes_title">4. Inspector Info & Side Margin Notes</h4>
+            <div class="row">
+                <div style="flex:1;"><label data-i18n="lbl_name">Inspector Name</label><input type="text" id="noteInspector"></div>
+                <div style="flex:1;"><label data-i18n="lbl_date">Date</label><input type="text" id="noteDate"></div>
+            </div>
+            <label data-i18n="lbl_reserve">Reserve Trailer Count</label>
+            <input type="text" id="noteReserve">
+
+            <label data-i18n="lbl_bad_plastic">Bad Plastic Pallets (Bottom of sheet)</label>
+            <input type="text" id="noteBadPlastic" placeholder="305026, 305027...">
+
+            <label data-i18n="lbl_side_notes">Side Margin Notes (Red Tag, Loaded Peco, Yard Trailers...)</label>
+            <textarea id="noteSideNotes" rows="4"></textarea>
+
+            <button type="button" class="btn btn-success" style="width:100%; margin-top:10px;" onclick="saveNotes()" data-i18n="btn_save_notes">Save Notes</button>
+        </div>
+
+        <div class="card">
+            <h4 style="margin-top:0;" data-i18n="custom_row_title">5. Add Custom Row to Report</h4>
+            <div class="row">
+                <input type="text" id="customRowName" style="flex:1;" data-placeholder="ph_row_name" placeholder="Row name...">
+                <input type="text" id="customRowVal" style="flex:1;" data-placeholder="ph_row_val" placeholder="Trailer numbers or value...">
+            </div>
+            <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px;" onclick="addCustomRow()" data-i18n="btn_add_row">+ Add Row</button>
+        </div>
+    </div>
+
+    <div class="bottom-bar">
+        <button type="button" class="btn btn-success" onclick="openPrintView()" data-i18n="btn_print_report">
+            Preview, Print & Share Final Report
+        </button>
+    </div>
+</div>
+
+<div id="printView">
+    <div class="no-print-bar">
+        <button class="btn btn-outline" onclick="closePrintView()">← Back to Editor</button>
+        <button class="btn btn-success" onclick="window.print()">Direct Print / Save PDF</button>
+        <button class="btn" onclick="shareReport()">Share / Message</button>
+        <a class="btn btn-warning" id="emailLink" href="#" style="text-decoration:none;">Send Email</a>
+    </div>
+    <div id="reportSheetContainer"></div>
+</div>
+
+<script>
+const STORAGE_KEY = "kroger_glrdc_offline_v1";
+let memoryFallback = {};
+let storageBlocked = false;
+
+function safeGet(key) {
+    try {
+        return window.localStorage.getItem(key);
+    } catch (e) {
+        storageBlocked = true;
+        return memoryFallback[key] || null;
+    }
+}
+
+function safeSet(key, val) {
+    try {
+        window.localStorage.setItem(key, val);
+    } catch (e) {
+        storageBlocked = true;
+        memoryFallback[key] = val;
+    }
+}
+
+const DEFAULT_CARRIERS = [
+    { id: "c1", name: "Kroger Empty", doors: [], cats: ["Meat Trays", "RPC", "Tamarac Milk", "Milk Carts", "BREAD Trays", "Plastic Pallet", "Stackers Pallet", "Chep Pallets", "Mix Pallet", "Peco Pallet", "IGPS Pallet", "Cardboard Bales", "Facility Trailer", "Reclamation", "Peyton Totes"] },
+    { id: "c2", name: "City Dash/Empty", doors: ["Door(34)", "Door(328)"], cats: ["Trailer Number", "Meat Tray"] },
+    { id: "c3", name: "RHI/Empty", doors: ["Receiving Door"], cats: ["Salvage (33)", "Milk Carts"] },
+    { id: "c4", name: "Steppy/Empty", doors: ["Door(45)", "Door(431)"], cats: ["Trailer Number", "IGPS"] },
+    { id: "c5", name: "JB Hunt/Empty", doors: ["Door(37)", "Door(168)", "Door(329)", "Door(432)"], cats: ["Trailer Number", "Chep Pallets"] },
+    { id: "c6", name: "RCS/Empty", doors: ["Door(36)", "Door(170)", "Door(331)", "Door(433)"], cats: ["Trailer Number", "White Pallet"] },
+    { id: "c7", name: "Ven/Tran/Empty", doors: ["Door(42)", "Door(434)", "Door(330)"], cats: ["Trailer Number", "Peco Pallet"] },
+    { id: "c8", name: "GLM/TMX/Greif/Empty", doors: ["Door(41)"], cats: ["Trailer Number", "RPC"] },
+    { id: "c9", name: "First Fleet/Empty", doors: ["Door(40)"], cats: ["Peyton Totes", "Chep Pallets"] },
+    { id: "c10", name: "Stepanov/Empty", doors: ["Door(32)", "Door(435)"], cats: ["Trailer Number", "Baled Pallet"] },
+    { id: "c11", name: "Greif/Empty", doors: ["Door(31)", "Door(38)", "Door(101)", "Door(436)"], cats: ["Trailer Number", "Cardboard"] },
+    { id: "c12", name: "Divert/Empty", doors: ["Door(39)", "Door(240)"], cats: ["Trailer Number", "Clean Pins", "Salvage Loaded"] }
+];
+
+function getTodayStr() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const yy = String(d.getFullYear()).slice(-2);
+    return `${mm}-${dd}-${yy}`;
+}
+
+function loadState() {
+    let raw = safeGet(STORAGE_KEY);
+    if (raw) {
+        try { return JSON.parse(raw); } catch(e) {}
+    }
+    const firstId = Date.now();
+    const initial = {
+        carriers: DEFAULT_CARRIERS,
+        history: {},
+        currentReportId: firstId,
+        reports: [{
+            id: firstId,
+            inspector: "",
+            date: getTodayStr(),
+            empty_multi: 0,
+            empty_dry: 0,
+            salvage_multi: 0,
+            salvage_dry: 0,
+            out_carrier_empty: 0,
+            reserve_count: "",
+            bad_plastic_pallets: "",
+            side_notes: "",
+            entries: [],
+            custom_rows: []
+        }]
+    };
+    safeSet(STORAGE_KEY, JSON.stringify(initial));
+    return initial;
+}
+
+let state = loadState();
+function saveState() {
+    safeSet(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getCurrentReport() {
+    let rep = state.reports.find(r => r.id == state.currentReportId);
+    if (!rep) {
+        rep = state.reports[0];
+        state.currentReportId = rep.id;
+    }
+    return rep;
+}
+
+const i18n = {
+    en: {
+        date_lbl: "Date",
+        new_name_ph: "Inspector name for new report...",
+        new_btn: "+ New Report",
+        tab_counts: "1. Yard Counts",
+        tab_carriers: "2. Doors & Carriers",
+        tab_notes: "3. Notes & History",
+        counts_hint: "Add trailers found in different yard rows. Numbers automatically add up to the total.",
+        sub_empty_multi: "Ready empty Multi trailers",
+        sub_empty_dry: "Ready empty Dry trailers",
+        sub_salvage_multi: "Needs cleaning/prep (Multi)",
+        sub_salvage_dry: "Needs cleaning/prep (Dry)",
+        sub_out_carrier: "Outside carrier empty trailers",
+        add_qty_btn: "+ Add",
+        select_company: "Tap Carrier to Enter",
+        btn_manage_carriers: "+ Add / Edit Carrier",
+        manage_carrier_title: "Add New Carrier or Rename Existing",
+        lbl_choose_edit: "Select Carrier to Edit (or leave empty to add new)",
+        lbl_carrier_name: "Carrier / Company Name",
+        lbl_carrier_doors: "Doors (comma separated, optional)",
+        lbl_carrier_cats: "Categories / Pallets (comma separated)",
+        btn_save_carrier: "Save Carrier",
+        mode_door: "In Door",
+        mode_yard: "In Yard",
+        mode_empty: "Empty Count",
+        lbl_door: "Select Door",
+        lbl_pallet: "Select Pallet / Load Type",
+        lbl_trailer: "Trailer Number",
+        ph_trailer: "Enter trailer #...",
+        lbl_empty_qty: "Empty Trailers Count (Number only)",
+        btn_save_entry: "+ Save to Report",
+        recorded_list: "Recorded Entries",
+        empty_word: "Empty",
+        btn_edit: "Edit",
+        btn_del: "Delete",
+        prev_title: "1. Trailers from Previous Reports (Still in Yard?)",
+        no_pending_msg: "All trailers from previous reports have been checked or none pending.",
+        btn_still_here: "Still Here ✓",
+        btn_left: "Left Yard ✕",
+        saved_reports_title: "2. Saved Reports Archive (Previous Shifts)",
+        night_photo_title: "3. Import Night Shift Report Numbers",
+        night_hint: "Enter trailer numbers from night report here. They will appear in section (1) above so you can confirm which ones are still in the yard.",
+        ph_night_nums: "Type or paste trailer numbers from night report...",
+        btn_import_night: "Save Night Report Trailers",
+        notes_title: "4. Inspector Info & Side Margin Notes",
+        lbl_name: "Inspector Name",
+        lbl_date: "Date",
+        lbl_reserve: "Reserve Trailer Count",
+        lbl_bad_plastic: "Bad Plastic Pallets (Bottom of sheet)",
+        lbl_side_notes: "Side Margin Notes (Red Tag, Loaded Peco, Yard Trailers...)",
+        btn_save_notes: "Save Notes",
+        custom_row_title: "5. Add Custom Row to Report",
+        ph_row_name: "Row name...",
+        ph_row_val: "Trailer numbers or value...",
+        btn_add_row: "+ Add Row",
+        btn_print_report: "Preview, Print & Share Final Report"
+    },
+    so: {
+        date_lbl: "Taariikhda",
+        new_name_ph: "Magaca kormeeraha warbixin cusub...",
+        new_btn: "+ Warbixin Cusub",
+        tab_counts: "1. Tirada Barxadda",
+        tab_carriers: "2. Albaabada & Shirkadaha",
+        tab_notes: "3. Qoraallo & Taariikh",
+        counts_hint: "Ku dar gawaarida (trailers) kala firirsan ee barxadda. Tiradu si toos ah ayay isugu darsamaysaa.",
+        sub_empty_multi: "Diyaar ah oo maran (Empty Multi)",
+        sub_empty_dry: "Diyaar ah oo maran (Empty Dry)",
+        sub_salvage_multi: "U baahan nadiifin (Salvage Multi)",
+        sub_salvage_dry: "U baahan nadiifin (Salvage Dry)",
+        sub_out_carrier: "Shirkadaha dibadda ee maran",
+        add_qty_btn: "+ Ku dar",
+        select_company: "Taabo Shirkadda si aad u geliso",
+        btn_manage_carriers: "+ Ku dar / Beddel Shirkad",
+        manage_carrier_title: "Ku dar Shirkad Cusub ama Beddel Magaca",
+        lbl_choose_edit: "Dooro Shirkadda aad beddelayso",
+        lbl_carrier_name: "Magaca Shirkadda",
+        lbl_carrier_doors: "Albaabada (Doors)",
+        lbl_carrier_cats: "Noocyada Xamuulka",
+        btn_save_carrier: "Keydi Shirkadda",
+        mode_door: "Albaabka (In Door)",
+        mode_yard: "Barxadda (In Yard)",
+        mode_empty: "Tirada Maran (Empty)",
+        lbl_door: "Dooro Lambarka Albaabka",
+        lbl_pallet: "Dooro Nooca Xamuulka",
+        lbl_trailer: "Lambarka Trailer-ka",
+        ph_trailer: "Geli lambarka trailer-ka...",
+        lbl_empty_qty: "Tirada kuwa maran (Tiro kaliya)",
+        btn_save_entry: "+ Ku dar Warbixinta",
+        recorded_list: "Kuwa la diiwaangeliyay",
+        empty_word: "Maran",
+        btn_edit: "Beddel",
+        btn_del: "Tirtir",
+        prev_title: "1. Trailers-kii Warbixintii Hore (Weli ma joogaan?)",
+        no_pending_msg: "Dhammaan trailers-kii hore waa la hubiyay.",
+        btn_still_here: "Weli wuu joogaa ✓",
+        btn_left: "Wuu baxay ✕",
+        saved_reports_title: "2. Kaydka Warbixinadii Hore",
+        night_photo_title: "3. Soo geli Warbixinta Habeenkii",
+        night_hint: "Ku qor lambarada trailers-ka warbixinta habeenkii halkan si ay uga soo muuqdaan qaybta (1) ee sare.",
+        ph_night_nums: "Ku qor lambarada trailers-ka habeenkii...",
+        btn_import_night: "Keydi Trailers-ka Habeenkii",
+        notes_title: "4. Macluumaadka Kormeeraha & Qoraallada Dhinaca",
+        lbl_name: "Magaca Kormeeraha",
+        lbl_date: "Taariikhda",
+        lbl_reserve: "Tirada Kaydka (Reserve Count)",
+        lbl_bad_plastic: "Bad Plastic Pallets (Qaybta hoose)",
+        lbl_side_notes: "Qoraallada Dhinaca (Red Tag, Loaded Peco...)",
+        btn_save_notes: "Keydi Qoraallada",
+        custom_row_title: "5. Ku dar Saf Cusub Warbixinta",
+        ph_row_name: "Magaca safka cusub...",
+        ph_row_val: "Lambarada trailers-ka...",
+        btn_add_row: "+ Ku dar Saf",
+        btn_print_report: "Eeg, Daabac & Dir Warbixinta Ugu Dambaysa"
+    }
+};
+
+function applyLang() {
+    const lang = safeGet('yard_lang') || 'en';
+    document.getElementById('btnEn').classList.toggle('active', lang === 'en');
+    document.getElementById('btnSo').classList.toggle('active', lang === 'so');
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) el.textContent = i18n[lang][key];
+    });
+    document.querySelectorAll('[data-placeholder]').forEach(el => {
+        const key = el.getAttribute('data-placeholder');
+        if (i18n[lang][key]) el.placeholder = i18n[lang][key];
+    });
+}
+
+function setLang(lang) {
+    safeSet('yard_lang', lang);
+    applyLang();
+}
+
+function openTab(tabName, el) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    if (el) el.classList.add('active');
+}
+
+function createNewReport() {
+    const name = document.getElementById('newInspectorInput').value.trim();
+    const newRep = {
+        id: Date.now(),
+        inspector: name,
+        date: getTodayStr(),
+        empty_multi: 0,
+        empty_dry: 0,
+        salvage_multi: 0,
+        salvage_dry: 0,
+        out_carrier_empty: 0,
+        reserve_count: "",
+        bad_plastic_pallets: "",
+        side_notes: "",
+        entries: [],
+        custom_rows: []
+    };
+    state.reports.unshift(newRep);
+    state.currentReportId = newRep.id;
+    document.getElementById('newInspectorInput').value = "";
+    saveState();
+    renderAll();
+}
+
+function switchReport(id) {
+    state.currentReportId = Number(id);
+    saveState();
+    renderAll();
+}
+
+function addCumulative(field) {
+    const delta = parseInt(document.getElementById('delta_' + field).value || "0", 10);
+    const rep = getCurrentReport();
+    rep[field] = Math.max(0, (rep[field] || 0) + delta);
+    saveState();
+    renderAll();
+}
+
+function toggleManageCarrier() {
+    const box = document.getElementById('manageCarrierBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+function fillCarrierEdit() {
+    const sel = document.getElementById('editCarrierSelect');
+    const c = state.carriers.find(x => x.id === sel.value);
+    if (c) {
+        document.getElementById('editCarrierName').value = c.name;
+        document.getElementById('editCarrierDoors').value = c.doors.join(', ');
+        document.getElementById('editCarrierCats').value = c.cats.join(', ');
+    } else {
+        document.getElementById('editCarrierName').value = "";
+        document.getElementById('editCarrierDoors').value = "";
+        document.getElementById('editCarrierCats').value = "Trailer Number";
+    }
+}
+
+function saveCarrier() {
+    const cid = document.getElementById('editCarrierSelect').value;
+    const name = document.getElementById('editCarrierName').value.trim();
+    if (!name) return;
+    const doors = document.getElementById('editCarrierDoors').value.split(',').map(s => s.trim()).filter(Boolean);
+    const cats = document.getElementById('editCarrierCats').value.split(',').map(s => s.trim()).filter(Boolean);
+    if (!cats.length) cats.push("Trailer Number");
+
+    if (cid) {
+        const c = state.carriers.find(x => x.id === cid);
+        if (c) {
+            const oldName = c.name;
+            c.name = name; c.doors = doors; c.cats = cats;
+            state.reports.forEach(r => r.entries.forEach(e => { if (e.section === oldName) e.section = name; }));
+            Object.values(state.history).forEach(h => { if (h.section === oldName) h.section = name; });
+        }
+    } else {
+        state.carriers.push({ id: "c_" + Date.now(), name, doors, cats });
+    }
+    saveState();
+    toggleManageCarrier();
+    renderAll();
+}
+
+function toggleTile(idx) {
+    const target = document.getElementById(`tile_${idx}`);
+    const isOpen = target.classList.contains('expanded');
+    document.querySelectorAll('.company-tile').forEach(t => t.classList.remove('expanded'));
+    if (!isOpen) target.classList.add('expanded');
+}
+
+function setTileMode(idx, mode) {
+    document.getElementById(`type_${idx}`).value = mode;
+    ['door', 'yard', 'empty'].forEach(m => document.getElementById(`btn_${m}_${idx}`).classList.remove('active'));
+    if (mode === 'door') document.getElementById(`btn_door_${idx}`).classList.add('active');
+    if (mode === 'yard') document.getElementById(`btn_yard_${idx}`).classList.add('active');
+    if (mode === 'empty_count') document.getElementById(`btn_empty_${idx}`).classList.add('active');
+
+    document.getElementById(`grp_door_${idx}`).style.display = mode === 'door' ? 'block' : 'none';
+    document.getElementById(`grp_yard_${idx}`).style.display = mode === 'yard' ? 'block' : 'none';
+    document.getElementById(`grp_trailer_${idx}`).style.display = mode !== 'empty_count' ? 'block' : 'none';
+    document.getElementById(`grp_empty_${idx}`).style.display = mode === 'empty_count' ? 'block' : 'none';
+}
+
+function addEntry(idx) {
+    const c = state.carriers[idx];
+    const mode = document.getElementById(`type_${idx}`).value;
+    const rep = getCurrentReport();
+
+    if (mode === 'empty_count') {
+        const qty = parseInt(document.getElementById(`empty_in_${idx}`).value || "0", 10);
+        const existing = rep.entries.find(e => e.section === c.name && e.entry_type === 'empty_count');
+        if (existing) {
+            existing.empty_qty = Math.max(0, existing.empty_qty + qty);
+        } else if (qty > 0) {
+            rep.entries.unshift({ id: Date.now(), section: c.name, entry_type: 'empty_count', empty_qty: qty });
+        }
+    } else {
+        const num = document.getElementById(`trailer_in_${idx}`).value.trim();
+        if (!num) return;
+        const door = mode === 'door' ? document.getElementById(`door_in_${idx}`).value : "";
+        const cat = mode === 'yard' ? document.getElementById(`cat_in_${idx}`).value : "Trailer Number";
+        rep.entries.unshift({ id: Date.now(), section: c.name, entry_type: mode, door, category: cat, trailer_number: num });
+        state.history[num] = { section: c.name, category: cat, inYard: true };
+        document.getElementById(`trailer_in_${idx}`).value = "";
+    }
+    saveState();
+    renderAll();
+}
+
+function toggleEditEntry(id) {
+    const box = document.getElementById('editBox_' + id);
+    box.style.display = box.style.display === 'block' ? 'none' : 'block';
+}
+
+function saveEditEntry(id) {
+    const rep = getCurrentReport();
+    const e = rep.entries.find(x => x.id === id);
+    if (!e) return;
+    if (e.entry_type === 'empty_count') {
+        e.empty_qty = Math.max(0, parseInt(document.getElementById('ed_qty_' + id).value || "0", 10));
+    } else {
+        e.trailer_number = document.getElementById('ed_num_' + id).value.trim();
+        e.section = document.getElementById('ed_sec_' + id).value;
+        e.door = document.getElementById('ed_door_' + id).value.trim();
+        e.category = document.getElementById('ed_cat_' + id).value.trim();
+        e.entry_type = e.door ? 'door' : 'yard';
+        if (e.trailer_number) state.history[e.trailer_number] = { section: e.section, category: e.category, inYard: true };
+    }
+    saveState();
+    renderAll();
+}
+
+function deleteEntry(id) {
+    const rep = getCurrentReport();
+    const idx = rep.entries.findIndex(x => x.id === id);
+    if (idx > -1) {
+        const num = rep.entries[idx].trailer_number;
+        if (num && state.history[num]) state.history[num].inYard = false;
+        rep.entries.splice(idx, 1);
+        saveState();
+        renderAll();
+    }
+}
+
+function confirmSuggestion(num, action) {
+    const rep = getCurrentReport();
+    const h = state.history[num];
+    if (!h) return;
+    if (action === 'keep') {
+        rep.entries.unshift({ id: Date.now() + Math.random(), section: h.section, entry_type: 'yard', door: '', category: h.category, trailer_number: num });
+        h.inYard = true;
+    } else {
+        h.inYard = false;
+    }
+    saveState();
+    renderAll();
+}
+
+function importNightNumbers() {
+    const raw = document.getElementById('nightNumbersInput').value;
+    const nums = raw.match(/\b\d{4,7}\b/g) || [];
+    nums.forEach(num => {
+        if (!state.history[num]) {
+            state.history[num] = { section: "Kroger Empty", category: "Milk Carts", inYard: true };
+        } else {
+            state.history[num].inYard = true;
+        }
+    });
+    document.getElementById('nightNumbersInput').value = "";
+    saveState();
+    renderAll();
+}
+
+function saveNotes() {
+    const rep = getCurrentReport();
+    rep.inspector = document.getElementById('noteInspector').value.trim();
+    rep.date = document.getElementById('noteDate').value.trim() || getTodayStr();
+    rep.reserve_count = document.getElementById('noteReserve').value.trim();
+    rep.bad_plastic_pallets = document.getElementById('noteBadPlastic').value.trim();
+    rep.side_notes = document.getElementById('noteSideNotes').value;
+    saveState();
+    renderAll();
+}
+
+function addCustomRow() {
+    const name = document.getElementById('customRowName').value.trim();
+    const val = document.getElementById('customRowVal').value.trim();
+    if (!name) return;
+    getCurrentReport().custom_rows.push({ name, val });
+    document.getElementById('customRowName').value = "";
+    document.getElementById('customRowVal').value = "";
+    saveState();
+    renderAll();
+}
+
+function renderAll() {
+    if (storageBlocked) {
+        document.getElementById('previewWarn').style.display = 'block';
+    }
+
+    const rep = getCurrentReport();
+    document.getElementById('hdrDate').textContent = rep.date;
+    document.getElementById('hdrInspector').textContent = rep.inspector ? ` | ${rep.inspector}` : "";
+
+    const sel = document.getElementById('reportSelector');
+    sel.innerHTML = state.reports.map((r, i) =>
+        `<option value="${r.id}" ${r.id === rep.id ? 'selected' : ''}>Report #${state.reports.length - i} | ${r.date} — ${r.inspector || 'No Name'} (${r.entries.length} items)</option>`
+    ).join('');
+
+    const counterDefs = [
+        ['empty_multi', 'Empty Multi', 'sub_empty_multi', '#4ade80'],
+        ['empty_dry', 'Empty Dry', 'sub_empty_dry', '#4ade80'],
+        ['salvage_multi', 'Salvage Multi', 'sub_salvage_multi', '#f87171'],
+        ['salvage_dry', 'Salvage Dry', 'sub_salvage_dry', '#f87171'],
+        ['out_carrier_empty', 'Outside Carrier Empty', 'sub_out_carrier', '#60a5fa']
+    ];
+    document.getElementById('countersContainer').innerHTML = counterDefs.map(([field, title, subKey, color]) => `
+        <div class="counter-card">
+            <div class="counter-info">
+                <span class="counter-title" style="color:${color};">${title}</span>
+                <span class="counter-sub" data-i18n="${subKey}"></span>
+            </div>
+            <div class="counter-total">${rep[field] || 0}</div>
+            <div class="counter-actions">
+                <input type="number" id="delta_${field}" value="1" inputmode="numeric">
+                <button type="button" class="btn btn-success" onclick="addCumulative('${field}')" data-i18n="add_qty_btn">+ Add</button>
+            </div>
+        </div>
+    `).join('');
+
+    document.getElementById('editCarrierSelect').innerHTML =
+        `<option value="">-- Add New Carrier / Company --</option>` +
+        state.carriers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+    document.getElementById('knownTrailersList').innerHTML = Object.entries(state.history)
+        .map(([num, h]) => `<option value="${num}">${h.section} - ${h.category}</option>`).join('');
+
+    const openIds = new Set([...document.querySelectorAll('.company-tile.expanded')].map(el => el.id));
+    document.getElementById('companyGrid').innerHTML = state.carriers.map((c, idx) => {
+        const hasDoors = c.doors && c.doors.length > 0;
+        const defaultMode = hasDoors ? 'door' : 'yard';
+        return `
+        <div class="company-tile ${openIds.has('tile_'+idx) ? 'expanded' : ''}" id="tile_${idx}">
+            <div class="tile-header" onclick="toggleTile(${idx})">
+                <div>
+                    <span class="name">${c.name.replace('/Empty', '')}</span>
+                    <span class="doors">${hasDoors ? c.doors.join(', ') : 'Yard Pallets'}</span>
+                </div>
+                <span class="tile-chevron">▲ Close</span>
+            </div>
+            <div class="tile-body">
+                <div class="mode-bar">
+                    <button type="button" class="mode-btn ${hasDoors ? 'active' : ''}" id="btn_door_${idx}" onclick="setTileMode(${idx}, 'door')" data-i18n="mode_door">In Door</button>
+                    <button type="button" class="mode-btn ${!hasDoors ? 'active' : ''}" id="btn_yard_${idx}" onclick="setTileMode(${idx}, 'yard')" data-i18n="mode_yard">In Yard</button>
+                    <button type="button" class="mode-btn" id="btn_empty_${idx}" onclick="setTileMode(${idx}, 'empty_count')" data-i18n="mode_empty">Empty Count</button>
+                </div>
+                <input type="hidden" id="type_${idx}" value="${defaultMode}">
+                <div id="grp_door_${idx}" style="display:${hasDoors ? 'block' : 'none'};">
+                    <label data-i18n="lbl_door">Select Door</label>
+                    <select id="door_in_${idx}">${c.doors.map(d => `<option value="${d}">${d}</option>`).join('')}</select>
+                </div>
+                <div id="grp_yard_${idx}" style="display:${!hasDoors ? 'block' : 'none'};">
+                    <label data-i18n="lbl_pallet">Select Pallet / Load Type</label>
+                    <select id="cat_in_${idx}">${c.cats.map(cat => `<option value="${cat}">${cat}</option>`).join('')}</select>
+                </div>
+                <div id="grp_trailer_${idx}">
+                    <label data-i18n="lbl_trailer">Trailer Number</label>
+                    <input type="text" id="trailer_in_${idx}" list="knownTrailersList" inputmode="numeric" data-placeholder="ph_trailer" placeholder="Enter trailer #...">
+                </div>
+                <div id="grp_empty_${idx}" style="display:none;">
+                    <label data-i18n="lbl_empty_qty">Empty Trailers Count</label>
+                    <input type="number" id="empty_in_${idx}" value="1" inputmode="numeric">
+                </div>
+                <button type="button" class="btn btn-success" style="width:100%; margin-top:10px;" onclick="addEntry(${idx})" data-i18n="btn_save_entry">+ Save to Report</button>
+            </div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('entriesCount').textContent = rep.entries.length;
+    document.getElementById('entriesList').innerHTML = rep.entries.map(e => `
+        <div class="list-item">
+            <div>
+                ${e.entry_type === 'empty_count'
+                    ? `<span class="list-num"><span data-i18n="empty_word">Empty</span>: ${e.empty_qty}</span><div class="list-meta">${e.section}</div>`
+                    : `<span class="list-num">${e.trailer_number}</span><div class="list-meta">${e.section} &bull; ${e.door || e.category}</div>`
+                }
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditEntry(${e.id})" data-i18n="btn_edit">Edit</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteEntry(${e.id})" data-i18n="btn_del">Delete</button>
+            </div>
+            <div id="editBox_${e.id}" class="edit-box">
+                ${e.entry_type === 'empty_count'
+                    ? `<div class="row"><input type="number" id="ed_qty_${e.id}" value="${e.empty_qty}" style="flex:1;"><button type="button" class="btn btn-success btn-sm" onclick="saveEditEntry(${e.id})">Update</button></div>`
+                    : `<div class="row">
+                        <div style="flex:1;"><label>Trailer #</label><input type="text" id="ed_num_${e.id}" value="${e.trailer_number}"></div>
+                        <div style="flex:1;"><label>Carrier</label><select id="ed_sec_${e.id}">${state.carriers.map(c => `<option value="${c.name}" ${c.name===e.section?'selected':''}>${c.name}</option>`).join('')}</select></div>
+                       </div>
+                       <div class="row">
+                        <div style="flex:1;"><label>Door</label><input type="text" id="ed_door_${e.id}" value="${e.door || ''}"></div>
+                        <div style="flex:1;"><label>Category</label><input type="text" id="ed_cat_${e.id}" value="${e.category || ''}"></div>
+                       </div>
+                       <button type="button" class="btn btn-success btn-sm" style="width:100%; margin-top:8px;" onclick="saveEditEntry(${e.id})">Save Changes</button>`
+                }
+            </div>
+        </div>
+    `).join('');
+
+    const currentNums = new Set(rep.entries.map(e => e.trailer_number).filter(Boolean));
+    const pending = Object.entries(state.history).filter(([num, h]) => h.inYard && !currentNums.has(num));
+    const badge = document.getElementById('pendingBadge');
+    badge.style.display = pending.length ? 'inline-block' : 'none';
+    badge.textContent = pending.length;
+
+    document.getElementById('suggestionsList').innerHTML = pending.length
+        ? pending.map(([num, h]) => `
+            <div class="list-item">
+                <div><span class="list-num">${num}</span><div class="list-meta">${h.section} &bull; ${h.category}</div></div>
+                <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-success btn-sm" onclick="confirmSuggestion('${num}', 'keep')" data-i18n="btn_still_here">Still Here ✓</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="confirmSuggestion('${num}', 'remove')" data-i18n="btn_left">Left Yard ✕</button>
+                </div>
+            </div>`).join('')
+        : `<p style="font-size:13px; color:var(--muted); margin:0;" data-i18n="no_pending_msg"></p>`;
+
+    document.getElementById('archiveList').innerHTML = state.reports.map((r, i) => `
+        <div class="list-item">
+            <div>
+                <b>Report #${state.reports.length - i} &mdash; ${r.date}</b>
+                <div class="list-meta">Inspector: ${r.inspector || 'N/A'} &bull; Items: <b>${r.entries.length}</b></div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchReport(${r.id})">Open</button>
+        </div>
+    `).join('');
+
+    document.getElementById('noteInspector').value = rep.inspector || "";
+    document.getElementById('noteDate').value = rep.date || "";
+    document.getElementById('noteReserve').value = rep.reserve_count || "";
+    document.getElementById('noteBadPlastic').value = rep.bad_plastic_pallets || "";
+    document.getElementById('noteSideNotes').value = rep.side_notes || "";
+
+    applyLang();
+}
+
+function openPrintView() {
+    const rep = getCurrentReport();
+    const grouped = {};
+    const doorsMap = {};
+    const emptyCounts = {};
+
+    rep.entries.forEach(e => {
+        if (e.entry_type === 'empty_count') {
+            emptyCounts[e.section] = e.empty_qty;
+        } else if (e.entry_type === 'door' && e.door) {
+            doorsMap[e.section + "|" + e.door] = e.trailer_number;
+        } else {
+            const k = e.section + "|" + e.category;
+            (grouped[k] = grouped[k] || []).push(e.trailer_number);
+        }
+    });
+
+    const renderRow = (sec, cat, cols = 8) => {
+        const items = grouped[sec + "|" + cat] || [];
+        let tds = `<td class="sub-label">${cat}</td>`;
+        for (let i = 0; i < cols; i++) tds += `<td class="num-cell">${items[i] || ''}</td>`;
+        return `<tr>${tds}</tr>`;
+    };
+
+    let mainHtml = "";
+    state.carriers.forEach(c => {
+        if (c.name === "Kroger Empty") {
+            mainHtml += `<table class="grid"><tr><td colspan="9" class="sec-header" style="text-align:left; padding-left:6px;">${c.name}</td></tr>` +
+                c.cats.map(cat => renderRow(c.name, cat, 8)).join('') + `</table>`;
+        } else {
+            let doorRows = "";
+            if (c.doors && c.doors.length) {
+                let hTds = `<td class="sub-label">In Door</td>` + c.doors.map(d => `<td class="door-header">${d}</td>`).join('') + `<td></td>`.repeat(8 - c.doors.length);
+                let vTds = `<td class="sub-label">Trailer Number</td>` + c.doors.map(d => `<td class="num-cell">${doorsMap[c.name + "|" + d] || ''}</td>`).join('') + `<td></td>`.repeat(8 - c.doors.length);
+                doorRows = `<tr>${hTds}</tr><tr>${vTds}</tr>`;
+            }
+            mainHtml += `<table class="grid">
+                <tr><td class="sec-header" style="width:108px;">${c.name}</td><td colspan="8" class="num-cell" style="text-align:left; padding-left:8px;">${emptyCounts[c.name] ? 'Empty Count: ' + emptyCounts[c.name] : ''}</td></tr>
+                ${doorRows}
+                ${c.cats.map(cat => renderRow(c.name, cat, 8)).join('')}
+            </table>`;
+        }
+    });
+
+    if (rep.custom_rows && rep.custom_rows.length) {
+        mainHtml += `<table class="grid"><tr><td colspan="9" class="sec-header" style="text-align:left; padding-left:6px;">Additional Rows</td></tr>` +
+            rep.custom_rows.map(cr => `<tr><td class="sub-label">${cr.name}</td><td colspan="8" class="num-cell" style="text-align:left; padding-left:6px;">${cr.val}</td></tr>`).join('') + `</table>`;
+    }
+
+    const salvTot = (rep.salvage_multi || 0) + (rep.salvage_dry || 0);
+    const empTot = (rep.empty_multi || 0) + (rep.empty_dry || 0);
+
+    document.getElementById('reportSheetContainer').innerHTML = `
+        <div class="sheet">
+            <div class="title-bar">Kroger GLRDC Yard Report</div>
+            <table class="layout-table">
+                <tr>
+                    <td class="left-col">
+                        <table class="grid">
+                            <tr><td colspan="2"><b>Name:</b> ${rep.inspector || ''}</td></tr>
+                            <tr><td colspan="2"><b>Date/Time:</b> ${rep.date || ''}</td></tr>
+                            <tr><td colspan="2" class="sec-header">Salvage Full</td></tr>
+                            <tr><td class="sub-label">Multi:</td><td class="num-cell">${rep.salvage_multi || 0}</td></tr>
+                            <tr><td class="sub-label">Dry:</td><td class="num-cell">${rep.salvage_dry || 0}</td></tr>
+                            <tr><td class="sub-label">Total:</td><td class="num-cell">${salvTot}</td></tr>
+                            <tr><td colspan="2" class="sec-header">Empty/Clean</td></tr>
+                            <tr><td class="sub-label">Multi:</td><td class="num-cell">${rep.empty_multi || 0}</td></tr>
+                            <tr><td class="sub-label">Dry:</td><td class="num-cell">${rep.empty_dry || 0}</td></tr>
+                            <tr><td class="sub-label">Total:</td><td class="num-cell">${empTot}</td></tr>
+                            <tr><td colspan="2" class="sec-header">Out Carrier</td></tr>
+                            <tr><td class="sub-label">Empty:</td><td class="num-cell">${rep.out_carrier_empty || 0}</td></tr>
+                            <tr><td colspan="2" class="sec-header">Reserve Trailer Count</td></tr>
+                            <tr><td colspan="2" class="num-cell">${rep.reserve_count || ''}</td></tr>
+                        </table>
+                        <div class="side-notes">${rep.side_notes || ''}</div>
+                    </td>
+                    <td class="main-col">
+                        ${mainHtml}
+                        <div class="bottom-bad">Bad Plastic Pallets: <span style="font-family:'Courier New', monospace; margin-left:8px;">${rep.bad_plastic_pallets || ''}</span></div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    `;
+
+    const summaryText = `Kroger GLRDC Yard Report (${rep.date})\nInspector: ${rep.inspector}\nSalvage Full: Multi=${rep.salvage_multi}, Dry=${rep.salvage_dry} (Total=${salvTot})\nEmpty/Clean: Multi=${rep.empty_multi}, Dry=${rep.empty_dry} (Total=${empTot})\nOut Carrier Empty: ${rep.out_carrier_empty}`;
+    document.getElementById('emailLink').href = `mailto:?subject=${encodeURIComponent('Kroger GLRDC Yard Report - ' + rep.date)}&body=${encodeURIComponent(summaryText)}`;
+    window._currentSummary = summaryText;
+
+    document.body.classList.add('printing-mode');
+}
+
+function closePrintView() {
+    document.body.classList.remove('printing-mode');
+}
+
+function shareReport() {
+    if (navigator.share) {
+        navigator.share({ title: 'Kroger GLRDC Yard Report', text: window._currentSummary }).catch(() => {});
+    } else {
+        navigator.clipboard.writeText(window._currentSummary);
+        alert("Report summary copied! Paste it into SMS, WhatsApp, or Email.");
+    }
+}
+
+renderAll();
+</script>
+</body>
+</html>
