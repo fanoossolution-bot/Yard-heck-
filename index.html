@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Kroger GLRDC Yard Check</title>
+    <!-- مكتبة توليد ملف PDF حقيقي مباشرة على الهاتف -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
         :root {
             --bg: #0f172a;
@@ -35,11 +37,6 @@
         .lang-switch { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
         .lang-btn { background: transparent; color: var(--muted); border: none; padding: 6px 12px; font-weight: bold; cursor: pointer; font-size: 13px; }
         .lang-btn.active { background: var(--primary); color: #fff; }
-
-        .warn-banner {
-            background: rgba(217, 119, 6, 0.2); border: 1px solid var(--warning); color: #fcd34d;
-            padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-bottom: 10px; display: none;
-        }
 
         .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         input, select, textarea {
@@ -129,13 +126,17 @@
         }
         .bottom-bar button { display: block; width: 100%; max-width: 780px; margin: 0 auto; font-size: 15px; }
 
-        @page { size: letter portrait; margin: 0.25in; }
+        /* Print / PDF Sheet Styles */
+        @page { size: letter portrait; margin: 0.2in; }
         .no-print-bar {
             background: #1e293b; color: #fff; padding: 10px; text-align: center;
             margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
         }
         @media print { .no-print-bar { display: none !important; } }
-        .sheet { width: 100%; border: 1.5px solid #000; font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; color: #000; }
+        .sheet {
+            width: 760px; margin: 0 auto; border: 1.5px solid #000;
+            font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; color: #000; background: #fff;
+        }
         .title-bar { text-align: center; font-weight: bold; font-size: 12.5px; padding: 3px; border-bottom: 1.5px solid #000; background: #d1d5db; }
         .layout-table { width: 100%; border-collapse: collapse; }
         .left-col { width: 19%; vertical-align: top; border-right: 1.5px solid #000; padding: 0; }
@@ -154,16 +155,12 @@
 
 <div id="appView" class="container">
     <div class="header">
-        <div id="previewWarn" class="warn-banner">
-            ⚠️ You are in Quick Preview mode. Tap the <b>Share icon (bottom right) → Open in Safari / Chrome</b> so your reports save permanently!
-        </div>
-
         <div class="header-top">
             <div>
                 <h2>Kroger GLRDC Yard Check</h2>
                 <span style="font-size:12px; color:var(--muted);">
                     <span data-i18n="date_lbl">Date</span>: <b id="hdrDate"></b>
-                    <span id="hdrInspector"></span> &bull; <span style="color:#4ade80;">Offline Ready</span>
+                    <span id="hdrInspector"></span> &bull; <span style="color:#4ade80;">Ready</span>
                 </span>
             </div>
             <div class="lang-switch">
@@ -285,37 +282,29 @@
     </div>
 </div>
 
+<!-- ==================== PRINT / PDF VIEW ==================== -->
 <div id="printView">
     <div class="no-print-bar">
-        <button class="btn btn-outline" onclick="closePrintView()">← Back to Editor</button>
-        <button class="btn btn-success" onclick="window.print()">Direct Print / Save PDF</button>
-        <button class="btn" onclick="shareReport()">Share / Message</button>
-        <a class="btn btn-warning" id="emailLink" href="#" style="text-decoration:none;">Send Email</a>
+        <button type="button" class="btn btn-outline" onclick="closePrintView()">← Back</button>
+        <button type="button" class="btn btn-success" id="btnDownloadPdf" onclick="downloadOrSharePDF()">Download / Send PDF (Email & Print)</button>
+        <button type="button" class="btn" onclick="triggerNativePrint()">System Print</button>
     </div>
-    <div id="reportSheetContainer"></div>
+    <div style="overflow-x:auto;">
+        <div id="reportSheetContainer"></div>
+    </div>
 </div>
 
 <script>
 const STORAGE_KEY = "kroger_glrdc_offline_v1";
 let memoryFallback = {};
-let storageBlocked = false;
 
 function safeGet(key) {
-    try {
-        return window.localStorage.getItem(key);
-    } catch (e) {
-        storageBlocked = true;
-        return memoryFallback[key] || null;
-    }
+    try { return window.localStorage.getItem(key); }
+    catch (e) { return memoryFallback[key] || null; }
 }
-
 function safeSet(key, val) {
-    try {
-        window.localStorage.setItem(key, val);
-    } catch (e) {
-        storageBlocked = true;
-        memoryFallback[key] = val;
-    }
+    try { window.localStorage.setItem(key, val); }
+    catch (e) { memoryFallback[key] = val; }
 }
 
 const DEFAULT_CARRIERS = [
@@ -343,9 +332,7 @@ function getTodayStr() {
 
 function loadState() {
     let raw = safeGet(STORAGE_KEY);
-    if (raw) {
-        try { return JSON.parse(raw); } catch(e) {}
-    }
+    if (raw) { try { return JSON.parse(raw); } catch(e) {} }
     const firstId = Date.now();
     const initial = {
         carriers: DEFAULT_CARRIERS,
@@ -372,16 +359,11 @@ function loadState() {
 }
 
 let state = loadState();
-function saveState() {
-    safeSet(STORAGE_KEY, JSON.stringify(state));
-}
+function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
 
 function getCurrentReport() {
     let rep = state.reports.find(r => r.id == state.currentReportId);
-    if (!rep) {
-        rep = state.reports[0];
-        state.currentReportId = rep.id;
-    }
+    if (!rep) { rep = state.reports[0]; state.currentReportId = rep.id; }
     return rep;
 }
 
@@ -516,10 +498,7 @@ function applyLang() {
     });
 }
 
-function setLang(lang) {
-    safeSet('yard_lang', lang);
-    applyLang();
-}
+function setLang(lang) { safeSet('yard_lang', lang); applyLang(); }
 
 function openTab(tabName, el) {
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
@@ -531,39 +510,23 @@ function openTab(tabName, el) {
 function createNewReport() {
     const name = document.getElementById('newInspectorInput').value.trim();
     const newRep = {
-        id: Date.now(),
-        inspector: name,
-        date: getTodayStr(),
-        empty_multi: 0,
-        empty_dry: 0,
-        salvage_multi: 0,
-        salvage_dry: 0,
-        out_carrier_empty: 0,
-        reserve_count: "",
-        bad_plastic_pallets: "",
-        side_notes: "",
-        entries: [],
-        custom_rows: []
+        id: Date.now(), inspector: name, date: getTodayStr(),
+        empty_multi: 0, empty_dry: 0, salvage_multi: 0, salvage_dry: 0, out_carrier_empty: 0,
+        reserve_count: "", bad_plastic_pallets: "", side_notes: "", entries: [], custom_rows: []
     };
     state.reports.unshift(newRep);
     state.currentReportId = newRep.id;
     document.getElementById('newInspectorInput').value = "";
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
-function switchReport(id) {
-    state.currentReportId = Number(id);
-    saveState();
-    renderAll();
-}
+function switchReport(id) { state.currentReportId = Number(id); saveState(); renderAll(); }
 
 function addCumulative(field) {
     const delta = parseInt(document.getElementById('delta_' + field).value || "0", 10);
     const rep = getCurrentReport();
     rep[field] = Math.max(0, (rep[field] || 0) + delta);
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function toggleManageCarrier() {
@@ -604,9 +567,7 @@ function saveCarrier() {
     } else {
         state.carriers.push({ id: "c_" + Date.now(), name, doors, cats });
     }
-    saveState();
-    toggleManageCarrier();
-    renderAll();
+    saveState(); toggleManageCarrier(); renderAll();
 }
 
 function toggleTile(idx) {
@@ -637,11 +598,8 @@ function addEntry(idx) {
     if (mode === 'empty_count') {
         const qty = parseInt(document.getElementById(`empty_in_${idx}`).value || "0", 10);
         const existing = rep.entries.find(e => e.section === c.name && e.entry_type === 'empty_count');
-        if (existing) {
-            existing.empty_qty = Math.max(0, existing.empty_qty + qty);
-        } else if (qty > 0) {
-            rep.entries.unshift({ id: Date.now(), section: c.name, entry_type: 'empty_count', empty_qty: qty });
-        }
+        if (existing) existing.empty_qty = Math.max(0, existing.empty_qty + qty);
+        else if (qty > 0) rep.entries.unshift({ id: Date.now(), section: c.name, entry_type: 'empty_count', empty_qty: qty });
     } else {
         const num = document.getElementById(`trailer_in_${idx}`).value.trim();
         if (!num) return;
@@ -651,8 +609,7 @@ function addEntry(idx) {
         state.history[num] = { section: c.name, category: cat, inYard: true };
         document.getElementById(`trailer_in_${idx}`).value = "";
     }
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function toggleEditEntry(id) {
@@ -674,8 +631,7 @@ function saveEditEntry(id) {
         e.entry_type = e.door ? 'door' : 'yard';
         if (e.trailer_number) state.history[e.trailer_number] = { section: e.section, category: e.category, inYard: true };
     }
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function deleteEntry(id) {
@@ -685,8 +641,7 @@ function deleteEntry(id) {
         const num = rep.entries[idx].trailer_number;
         if (num && state.history[num]) state.history[num].inYard = false;
         rep.entries.splice(idx, 1);
-        saveState();
-        renderAll();
+        saveState(); renderAll();
     }
 }
 
@@ -697,26 +652,19 @@ function confirmSuggestion(num, action) {
     if (action === 'keep') {
         rep.entries.unshift({ id: Date.now() + Math.random(), section: h.section, entry_type: 'yard', door: '', category: h.category, trailer_number: num });
         h.inYard = true;
-    } else {
-        h.inYard = false;
-    }
-    saveState();
-    renderAll();
+    } else { h.inYard = false; }
+    saveState(); renderAll();
 }
 
 function importNightNumbers() {
     const raw = document.getElementById('nightNumbersInput').value;
     const nums = raw.match(/\b\d{4,7}\b/g) || [];
     nums.forEach(num => {
-        if (!state.history[num]) {
-            state.history[num] = { section: "Kroger Empty", category: "Milk Carts", inYard: true };
-        } else {
-            state.history[num].inYard = true;
-        }
+        if (!state.history[num]) state.history[num] = { section: "Kroger Empty", category: "Milk Carts", inYard: true };
+        else state.history[num].inYard = true;
     });
     document.getElementById('nightNumbersInput').value = "";
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function saveNotes() {
@@ -726,8 +674,7 @@ function saveNotes() {
     rep.reserve_count = document.getElementById('noteReserve').value.trim();
     rep.bad_plastic_pallets = document.getElementById('noteBadPlastic').value.trim();
     rep.side_notes = document.getElementById('noteSideNotes').value;
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function addCustomRow() {
@@ -737,15 +684,10 @@ function addCustomRow() {
     getCurrentReport().custom_rows.push({ name, val });
     document.getElementById('customRowName').value = "";
     document.getElementById('customRowVal').value = "";
-    saveState();
-    renderAll();
+    saveState(); renderAll();
 }
 
 function renderAll() {
-    if (storageBlocked) {
-        document.getElementById('previewWarn').style.display = 'block';
-    }
-
     const rep = getCurrentReport();
     document.getElementById('hdrDate').textContent = rep.date;
     document.getElementById('hdrInspector').textContent = rep.inspector ? ` | ${rep.inspector}` : "";
@@ -897,11 +839,9 @@ function openPrintView() {
     const emptyCounts = {};
 
     rep.entries.forEach(e => {
-        if (e.entry_type === 'empty_count') {
-            emptyCounts[e.section] = e.empty_qty;
-        } else if (e.entry_type === 'door' && e.door) {
-            doorsMap[e.section + "|" + e.door] = e.trailer_number;
-        } else {
+        if (e.entry_type === 'empty_count') emptyCounts[e.section] = e.empty_qty;
+        else if (e.entry_type === 'door' && e.door) doorsMap[e.section + "|" + e.door] = e.trailer_number;
+        else {
             const k = e.section + "|" + e.category;
             (grouped[k] = grouped[k] || []).push(e.trailer_number);
         }
@@ -943,7 +883,7 @@ function openPrintView() {
     const empTot = (rep.empty_multi || 0) + (rep.empty_dry || 0);
 
     document.getElementById('reportSheetContainer').innerHTML = `
-        <div class="sheet">
+        <div class="sheet" id="actualReportSheet">
             <div class="title-bar">Kroger GLRDC Yard Report</div>
             <table class="layout-table">
                 <tr>
@@ -974,25 +914,64 @@ function openPrintView() {
             </table>
         </div>
     `;
-
-    const summaryText = `Kroger GLRDC Yard Report (${rep.date})\nInspector: ${rep.inspector}\nSalvage Full: Multi=${rep.salvage_multi}, Dry=${rep.salvage_dry} (Total=${salvTot})\nEmpty/Clean: Multi=${rep.empty_multi}, Dry=${rep.empty_dry} (Total=${empTot})\nOut Carrier Empty: ${rep.out_carrier_empty}`;
-    document.getElementById('emailLink').href = `mailto:?subject=${encodeURIComponent('Kroger GLRDC Yard Report - ' + rep.date)}&body=${encodeURIComponent(summaryText)}`;
-    window._currentSummary = summaryText;
-
     document.body.classList.add('printing-mode');
 }
 
-function closePrintView() {
-    document.body.classList.remove('printing-mode');
+function closePrintView() { document.body.classList.remove('printing-mode'); }
+
+// توليد ملف PDF حقيقي للجدول بالكامل ومشاركته عبر الإيميل أو الطباعة على iPhone/Android
+async function downloadOrSharePDF() {
+    const btn = document.getElementById('btnDownloadPdf');
+    const origText = btn.textContent;
+    btn.textContent = "Generating PDF...";
+    btn.disabled = true;
+
+    const rep = getCurrentReport();
+    const element = document.getElementById('actualReportSheet');
+    const filename = `Kroger_Yard_Report_${rep.date || 'report'}.pdf`;
+
+    const opt = {
+        margin: 0.2,
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+    };
+
+    try {
+        if (typeof html2pdf !== 'undefined') {
+            const pdfBlob = await html2pdf().set(opt).from(element).outputPdf('blob');
+            const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+
+            // فتح قائمة المشاركة الأصلية في الآيفون لإرفاق ملف الـ PDF بالإيميل أو الرسائل أو الطباعة
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                await navigator.share({
+                    files: [pdfFile],
+                    title: 'Kroger GLRDC Yard Report',
+                    text: `Kroger GLRDC Yard Report (${rep.date}) - ${rep.inspector}`
+                });
+            } else {
+                // تحميل مباشر على الكمبيوتر أو المتصفحات الأخرى
+                const url = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        } else {
+            triggerNativePrint();
+        }
+    } catch (err) {
+        console.error(err);
+    } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+    }
 }
 
-function shareReport() {
-    if (navigator.share) {
-        navigator.share({ title: 'Kroger GLRDC Yard Report', text: window._currentSummary }).catch(() => {});
-    } else {
-        navigator.clipboard.writeText(window._currentSummary);
-        alert("Report summary copied! Paste it into SMS, WhatsApp, or Email.");
-    }
+function triggerNativePrint() {
+    setTimeout(() => { window.print(); }, 150);
 }
 
 renderAll();
